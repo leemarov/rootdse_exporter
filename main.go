@@ -9,9 +9,7 @@ import (
 	"crypto/tls"
 
 	"github.com/prometheus/client_golang/prometheus"
-	// "github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	// "github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/go-ldap/ldap/v3"
 )
 
@@ -101,7 +99,7 @@ func ldap_connect(protocol string, fqdn string, port string, metrics *rootDSEMet
 			Err: fmt.Errorf("Search failed"),
 		}
 	}
-	result.Print()
+	// result.Print()
 
 	if len(result.Entries) == 0 {
 		return &RootDSEError{
@@ -121,9 +119,7 @@ func ldap_connect(protocol string, fqdn string, port string, metrics *rootDSEMet
 	return nil
 }
 
-func scanLdap(fqdn string, registry *prometheus.Registry) error {
-
-	m := &rootDSEMetrics{
+var m = &rootDSEMetrics{
 		rootDSESuccess: prometheus.NewGaugeVec(
 			prometheus.GaugeOpts{
 				Name: "ldap_rootdse_success",
@@ -140,10 +136,9 @@ func scanLdap(fqdn string, registry *prometheus.Registry) error {
 			[]string{"hostname","port"},
 		),
 	}
-	
-	registry.MustRegister(m.rootDSEDuration, m.rootDSESuccess)
 
-	err := ldap_connect("ldap", fqdn, "389", m) 
+func scanLdap(fqdn string, registry *prometheus.Registry) error {
+	err := ldap_connect("ldap", fqdn, "389", m)
 	if err != nil {
 		log.Println(err)
 	} else {log.Printf("%s:%s success", fqdn, "389")}
@@ -171,6 +166,7 @@ func metricsHandler(w http.ResponseWriter, r *http.Request) {
 
 	//fresh reg per scrape
 	registry := prometheus.NewRegistry()
+	registry.MustRegister(m.rootDSESuccess, m.rootDSEDuration)
 
 	if err := scanLdap(target, registry); err != nil {
 		log.Printf("rootDSE query failed for %s: %v", target, err)
